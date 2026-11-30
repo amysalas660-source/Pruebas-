@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1326">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Vela · Alerta de heladas</title>
+<style>
+  :root{
+    --noche-0:#0c1326; --noche-1:#16203a; --superficie:#1b2743;
+    --superficie-2:#223154; --linea:#2b3c63;
+    --escarcha:#eaf2fb; --tenue:#8ea3c4; --mas-tenue:#5f739a;
+    --verde:#37c07a; --amarillo:#f4c430; --naranja:#ef8a3c; --rojo:#e8503f;
+    --azul-rocio:#5aa9e6;
+    --brillo-nivel:#1d2b4d;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; background:var(--noche-0); color:var(--escarcha);
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}
+  body{background:
+    radial-gradient(120% 60% at 50% -10%, var(--brillo-nivel), transparent 70%),
+    linear-gradient(180deg, var(--noche-1), var(--noche-0) 60%);
+    min-height:100vh; padding:env(safe-area-inset-top) 0 40px;
+    transition:background-color .8s ease;}
+  .app{max-width:460px; margin:0 auto; padding:0 18px;}
+
+  header{padding:26px 2px 14px; display:flex; align-items:center; gap:12px;}
+  header img{width:38px; height:38px; border-radius:11px;}
+  header .t{line-height:1.15;}
+  header .t b{font-size:20px; letter-spacing:.3px; font-weight:750;}
+  header .t span{display:block; font-size:12px; color:var(--tenue); margin-top:2px;}
+
+  /* Pestañas */
+  .tabs{display:flex; background:var(--superficie); border-radius:14px;
+    padding:4px; gap:4px; margin:6px 0 20px;}
+  .tabs button{flex:1; border:0; background:transparent; color:var(--tenue);
+    font-size:12.5px; font-weight:600; padding:10px 4px; border-radius:10px;
+    cursor:pointer; transition:.18s;}
+  .tabs button[aria-selected="true"]{background:var(--superficie-2);
+    color:var(--escarcha); box-shadow:0 1px 3px rgba(0,0,0,.3);}
+
+  /* Orbe de riesgo — el elemento distintivo */
+  .orbe-wrap{display:flex; flex-direction:column; align-items:center; margin:8px 0 22px;}
+  .orbe{position:relative; width:210px; height:210px;}
+  .orbe svg{width:100%; height:100%; transform:rotate(-90deg);}
+  .orbe .centro{position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center;}
+  .orbe .nivel{font-size:26px; font-weight:800; letter-spacing:1px;}
+  .orbe .cf{font-size:13px; color:var(--tenue); margin-top:4px;
+    font-variant-numeric:tabular-nums;}
+  .orbe .glow{position:absolute; inset:14px; border-radius:50%;
+    filter:blur(26px); opacity:.35; z-index:-1;}
+
+  .accion{background:var(--superficie); border-radius:14px; padding:14px 16px;
+    font-size:14px; line-height:1.45; border-left:4px solid var(--linea);}
+  .accion b{display:block; font-size:11px; text-transform:uppercase;
+    letter-spacing:.8px; color:var(--tenue); margin-bottom:4px; font-weight:700;}
+
+  /* Sparkline de convergencia */
+  .conv{background:var(--superficie); border-radius:14px; padding:16px;
+    margin-top:14px;}
+  .conv h3, .card h3{margin:0 0 10px; font-size:11px; text-transform:uppercase;
+    letter-spacing:.8px; color:var(--tenue); font-weight:700;}
+  .conv .ley{display:flex; gap:16px; font-size:12px; color:var(--tenue); margin-top:8px;}
+  .conv .ley i{display:inline-block; width:16px; height:0; vertical-align:middle;
+    border-top:2px solid; margin-right:5px;}
+
+  /* Controles manuales */
+  .card{background:var(--superficie); border-radius:14px; padding:16px; margin-top:14px;}
+  .field{margin:14px 0;}
+  .field:first-child{margin-top:4px;}
+  .field label{display:flex; justify-content:space-between; font-size:13px;
+    color:var(--tenue); margin-bottom:8px;}
+  .field label b{color:var(--escarcha); font-weight:700;
+    font-variant-numeric:tabular-nums;}
+  input[type=range]{width:100%; accent-color:var(--azul-rocio); height:26px;}
+  .toggle{display:flex; align-items:center; justify-content:space-between;
+    padding:12px 2px;}
+  .toggle span{font-size:14px;}
+  .switch{position:relative; width:48px; height:28px;}
+  .switch input{opacity:0; width:0; height:0;}
+  .slider{position:absolute; inset:0; background:var(--superficie-2);
+    border-radius:20px; transition:.2s; cursor:pointer;}
+  .slider::before{content:""; position:absolute; width:22px; height:22px; left:3px;
+    top:3px; background:var(--escarcha); border-radius:50%; transition:.2s;}
+  .switch input:checked + .slider{background:var(--azul-rocio);}
+  .switch input:checked + .slider::before{transform:translateX(20px);}
+
+  .btn{display:block; width:100%; border:0; border-radius:12px; padding:14px;
+    font-size:15px; font-weight:700; cursor:pointer; margin-top:10px;}
+  .btn.primario{background:var(--azul-rocio); color:#06203a;}
+  .btn.fantasma{background:var(--superficie-2); color:var(--escarcha);}
+  textarea{width:100%; min-height:120px; background:var(--noche-0);
+    color:var(--escarcha); border:1px solid var(--linea); border-radius:12px;
+    padding:12px; font-family:ui-monospace,monospace; font-size:12px; resize:vertical;}
+  .hint{font-size:12px; color:var(--mas-tenue); line-height:1.5; margin-top:10px;}
+
+  /* Línea de tiempo nocturna */
+  .timeline{position:relative; display:flex; align-items:flex-end; gap:3px;
+    height:120px; margin:20px 0 2px;}
+  .timeline .col{flex:1; display:flex; flex-direction:column; align-items:center;
+    justify-content:flex-end; height:100%; gap:4px; cursor:pointer;}
+  .timeline .bar{width:100%; border-radius:4px 4px 0 0; min-height:3px;
+    transition:opacity .15s, outline-color .15s; outline:2px solid transparent;
+    outline-offset:1px;}
+  .timeline .hh{font-size:9px; color:var(--mas-tenue);}
+  .timeline .col.activa .bar{outline-color:var(--escarcha);}
+  .timeline .col:not(.activa):hover .bar{opacity:.8;}
+  .timeline .umbral{position:absolute; left:0; right:0; border-top:1px dashed var(--linea);}
+  .timeline .umbral span{position:absolute; right:0; top:-13px; font-size:8.5px;
+    color:var(--mas-tenue); letter-spacing:.3px;}
+  #btn-volver-pico{width:auto; display:inline-block; margin:0 0 12px;
+    padding:7px 12px; font-size:12px;}
+
+  /* Reglas disparadas */
+  .reglas{list-style:none; margin:0; padding:0;}
+  .reglas li{display:flex; gap:10px; align-items:baseline; padding:8px 0;
+    border-bottom:1px solid var(--linea); font-size:13.5px; line-height:1.4;}
+  .reglas li:last-child{border-bottom:0;}
+  .reglas .peso{font-family:ui-monospace,monospace; font-weight:700; font-size:13px;
+    min-width:46px; font-variant-numeric:tabular-nums;}
+  .reglas .rid{color:var(--tenue); font-weight:700; min-width:26px;}
+  .pos{color:var(--verde);} .neg{color:var(--rojo);}
+
+  .oculto{display:none !important;}
+  footer{text-align:center; font-size:11px; color:var(--mas-tenue);
+    margin-top:26px; line-height:1.6;}
+  .estado{text-align:center; font-size:11px; color:var(--mas-tenue); margin-top:8px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <img src="icon-192.png" alt="">
+    <div class="t">
+      <b>Vela</b>
+      <span>Alerta de heladas · manzana, Sierra Norte</span>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" id="tab-ahora">Ahora</button>
+    <button role="tab" aria-selected="false" id="tab-noche">La noche</button>
+    <button role="tab" aria-selected="false" id="tab-protocolo">Protocolo</button>
+    <button role="tab" aria-selected="false" id="tab-acerca">Acerca de</button>
+  </div>
+
+  <!-- ===================== VISTA: AHORA (manual) ===================== -->
+  <section id="vista-ahora">
+    <div class="orbe-wrap">
+      <div class="orbe">
+        <div class="glow" id="glow"></div>
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="44" fill="none" stroke="var(--superficie-2)" stroke-width="8"/>
+          <circle id="aro" cx="50" cy="50" r="44" fill="none" stroke="var(--verde)"
+                  stroke-width="8" stroke-linecap="round"
+                  stroke-dasharray="276" stroke-dashoffset="276"/>
+        </svg>
+        <div class="centro">
+          <div class="nivel" id="m-nivel">—</div>
+          <div class="cf" id="m-cf">CF —</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="accion" id="m-accion"><b>Recomendación</b><span id="m-accion-txt">—</span></div>
+    <div id="m-fuente" class="hint" style="margin:8px 2px 0;">Entrada manual</div>
+    <button class="btn fantasma" id="btn-reporte-ahora">Compartir reporte</button>
+
+    <div class="card">
+      <h3>Condiciones actuales</h3>
+      <div class="field">
+        <label>Temperatura del aire <b><span id="v-temp">5</span> °C</b></label>
+        <input type="range" id="temp" min="-6" max="20" step="0.5" value="5">
+      </div>
+      <div class="field">
+        <label>Humedad relativa <b><span id="v-hr">70</span> %</b></label>
+        <input type="range" id="hr" min="20" max="100" step="1" value="70">
+      </div>
+      <div class="field">
+        <label>Viento <b><span id="v-viento">3</span> km/h</b></label>
+        <input type="range" id="viento" min="0" max="40" step="1" value="3">
+      </div>
+      <div class="field">
+        <label>Nubosidad <b><span id="v-nub">10</span> %</b></label>
+        <input type="range" id="nubosidad" min="0" max="100" step="5" value="10">
+      </div>
+      <div class="field">
+        <label>Hora local <b><span id="v-hora">3</span>:00</b></label>
+        <input type="range" id="hora" min="0" max="23" step="1" value="3">
+      </div>
+      <div class="toggle">
+        <span>Huerto en parte baja o cañada</span>
+        <label class="switch"><input type="checkbox" id="parte_baja"><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Por qué (punto de rocío: <span id="m-td">—</span> °C)</h3>
+      <ul class="reglas" id="m-reglas"></ul>
+    </div>
+  </section>
+
+  <!-- ===================== VISTA: LA NOCHE (serie) ===================== -->
+  <section id="vista-noche" class="oculto">
+    <div class="card">
+      <h3>Fuente de datos</h3>
+      <button class="btn primario" id="btn-smn">Cargar pronóstico del SMN</button>
+      <div id="smn-estado" class="hint" style="margin:6px 2px 0;"></div>
+      <button class="btn fantasma" id="btn-ejemplo" style="margin-top:10px;">Cargar noche de ejemplo</button>
+      <button class="btn fantasma" id="btn-pegar">Pegar JSON del SMN (manual)</button>
+      <div id="zona-pegar" class="oculto" style="margin-top:12px;">
+        <textarea id="json-smn" placeholder='[{"hloc":"3","temp":"-0.3","hr":"86","velvien":"1","cc":"0"}, ...]'></textarea>
+        <button class="btn primario" id="btn-procesar" style="margin-top:8px;">Analizar la noche</button>
+        <p class="hint">Pega el arreglo horario del pronóstico por municipios del SMN.
+          Si algún campo tiene otro nombre, edítalo o usa el ejemplo.</p>
+      </div>
+      <div class="toggle">
+        <span>Huerto en parte baja o cañada</span>
+        <label class="switch"><input type="checkbox" id="parte_baja_n"><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <div id="resultado-noche" class="oculto">
+      <div class="orbe-wrap">
+        <div class="orbe">
+          <div class="glow" id="glow-n"></div>
+          <svg viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="44" fill="none" stroke="var(--superficie-2)" stroke-width="8"/>
+            <circle id="aro-n" cx="50" cy="50" r="44" fill="none" stroke="var(--verde)"
+                    stroke-width="8" stroke-linecap="round"
+                    stroke-dasharray="276" stroke-dashoffset="276"/>
+          </svg>
+          <div class="centro">
+            <div class="nivel" id="n-nivel">—</div>
+            <div class="cf" id="n-cf">CF —</div>
+          </div>
+        </div>
+      </div>
+      <div class="accion" id="n-accion"><b>Dictamen de la noche · pico a las <span id="n-hora">—</span>:00</b><span id="n-accion-txt">—</span></div>
+      <button class="btn fantasma" id="btn-reporte-noche">Compartir reporte</button>
+
+      <div class="conv">
+        <h3>Riesgo hora por hora</h3>
+        <div class="timeline" id="timeline"></div>
+      </div>
+
+      <div class="card">
+        <h3 id="n-reglas-titulo">Por qué en el momento de mayor riesgo</h3>
+        <button class="btn fantasma oculto" id="btn-volver-pico">Volver al pico ▲</button>
+        <ul class="reglas" id="n-reglas"></ul>
+        <p class="hint">Toca una barra de la línea de tiempo para ver por qué esa hora tuvo ese nivel.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== VISTA: PROTOCOLO ===================== -->
+  <section id="vista-protocolo" class="oculto">
+    <div class="card" style="padding:0; overflow:hidden;">
+      <iframe id="frame-protocolo" title="Protocolo de helada" loading="lazy"
+        style="display:block; width:100%; height:78vh; border:0; background:var(--superficie);"></iframe>
+    </div>
+    <p class="hint" style="margin:10px 2px 0;">Qué hacer en el huerto cuando la alerta llega con horas de anticipación: umbrales por estado fenológico, riego de suelo, aspersión, calentadores y mantas térmicas.</p>
+  </section>
+
+  <!-- ===================== VISTA: ACERCA DE ===================== -->
+  <section id="vista-acerca" class="oculto">
+    <div class="card">
+      <h3>Qué es Vela</h3>
+      <p class="hint" style="margin-top:0">
+        Vela es un sistema experto de alerta temprana de heladas radiativas
+        para huertos de manzana en la Sierra Norte de Puebla. A partir de
+        temperatura, humedad, viento y nubosidad estima qué tan probable es
+        que amanezca con helada, y qué tan fuerte.
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>Cómo funciona</h3>
+      <p class="hint" style="margin-top:0">
+        Evalúa 20 reglas con factores de certeza al estilo MYCIN: cada regla
+        aporta evidencia a favor (CF positivo) o en contra (CF negativo) de
+        que habrá helada, y los CF se combinan con las fórmulas clásicas de
+        MYCIN hasta un solo número entre −1 y +1. El punto de rocío se deriva
+        con la fórmula de Magnus a partir de temperatura y humedad. Las
+        reglas cubren el piso térmico (punto de rocío), condiciones
+        habilitadoras (cielo despejado, viento en calma, aire seco), el
+        momento del día, la ubicación del huerto, la temporada del año y,
+        cuando el dato está disponible, probabilidad de lluvia, ráfagas y
+        dirección del viento.
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>De dónde vienen los datos</h3>
+      <p class="hint" style="margin-top:0">
+        Tres formas, de más a menos automática:
+      </p>
+      <p class="hint">
+        <b style="color:var(--escarcha)">Pronóstico del SMN (automático)</b> —
+        un robot en GitHub Actions descarga el pronóstico por hora de
+        Huauchinango y lo publica cada hora; el botón "Cargar pronóstico del
+        SMN" en la pestaña <i>La noche</i> lo trae desde el mismo sitio (sin
+        problemas de CORS).
+      </p>
+      <p class="hint">
+        <b style="color:var(--escarcha)">Pegar JSON del SMN</b> — si copiaste
+        a mano el pronóstico del sitio del SMN, lo pegas ahí y se analiza
+        igual.
+      </p>
+      <p class="hint">
+        <b style="color:var(--escarcha)">Entrada manual</b> — en la pestaña
+        <i>Ahora</i>, mueves los deslizadores con tus propias lecturas.
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>Relación con la versión de escritorio</h3>
+      <p class="hint" style="margin-top:0">
+        Es el mismo sistema experto: las 20 reglas y las fórmulas de CF y de
+        Magnus son idénticas a las de la versión de escritorio en Python
+        (dos motores de inferencia intercambiables —uno propio y uno sobre
+        CLIPS— que sirven de validación cruzada entre sí). Vela reimplementa
+        esa misma lógica en JavaScript para funcionar 100% en el navegador,
+        sin backend y sin conexión.
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>Licencia</h3>
+      <p class="hint" style="margin-top:0">MIT © Daniel Saucedo León</p>
+    </div>
+  </section>
+
+  <footer id="pie">
+    Factores de certeza (MYCIN) · punto de rocío por Magnus<br>
+    <span id="offline-badge">Funciona sin conexión</span>
+  </footer>
+  <div class="estado" id="estado"></div>
+</div>
+
+<script src="logic.js"></script>
+<script>
+/* ============================================================
+   DATOS DE EJEMPLO (una noche de heladas, formato SMN)
+   ============================================================ */
+const NOCHE_EJEMPLO=[
+ {hloc:"18",temp:"12.0",hr:"52",velvien:"16",cc:"70"},
+ {hloc:"19",temp:"9.5", hr:"56",velvien:"11",cc:"50"},
+ {hloc:"20",temp:"7.5", hr:"60",velvien:"7", cc:"35"},
+ {hloc:"21",temp:"5.5", hr:"66",velvien:"4", cc:"20"},
+ {hloc:"22",temp:"4.0", hr:"70",velvien:"3", cc:"10"},
+ {hloc:"23",temp:"3.0", hr:"74",velvien:"2", cc:"5"},
+ {hloc:"0", temp:"2.0", hr:"78",velvien:"2", cc:"5"},
+ {hloc:"1", temp:"1.2", hr:"81",velvien:"1", cc:"0"},
+ {hloc:"2", temp:"0.4", hr:"84",velvien:"1", cc:"0"},
+ {hloc:"3", temp:"-0.3",hr:"86",velvien:"1", cc:"0"},
+ {hloc:"4", temp:"-1.0",hr:"87",velvien:"2", cc:"5"},
+ {hloc:"5", temp:"-1.5",hr:"88",velvien:"1", cc:"5"},
+ {hloc:"6", temp:"-1.3",hr:"87",velvien:"2", cc:"10"},
+ {hloc:"7", temp:"-0.3",hr:"84",velvien:"3", cc:"20"},
+ {hloc:"8", temp:"2.0", hr:"78",velvien:"5", cc:"30"},
+];
+
+/* ============================================================
+   UI — utilidades
+   ============================================================ */
+const CIRC=276; // 2πr con r=44
+const $ = id => document.getElementById(id);
+
+// Mezcla un color de nivel con el azul de fondo base, para un brillo
+// ambiental sutil (no un color plano y saturado detrás de toda la app).
+function mezclarConFondo(hex, factor=0.4){
+  const base=[29,43,77]; // #1d2b4d, el brillo original fijo
+  const c=hex.replace("#","");
+  const r=parseInt(c.slice(0,2),16), g=parseInt(c.slice(2,4),16), b=parseInt(c.slice(4,6),16);
+  const mezcla=(canalBase,canal)=>Math.round(canalBase*(1-factor)+canal*factor);
+  return `rgb(${mezcla(base[0],r)},${mezcla(base[1],g)},${mezcla(base[2],b)})`;
+}
+function aplicarFondoNivel(hex){
+  document.documentElement.style.setProperty("--brillo-nivel", mezclarConFondo(hex));
+}
+
+function pintarOrbe(aro, glow, nivelTxt, cfTxt, res){
+  const t=(res.cf+1)/2;                 // -1..1 -> 0..1
+  aro.style.stroke=res.nivel.color;
+  aro.style.strokeDashoffset = CIRC*(1-Math.max(0,t));
+  glow.style.background=res.nivel.hex;
+  nivelTxt.textContent=res.nivel.nivel;
+  nivelTxt.style.color=res.nivel.color;
+  cfTxt.textContent="CF "+(res.cf>=0?"+":"")+res.cf.toFixed(2);
+}
+function listaReglas(ul, disparadas){
+  const orden=[...disparadas].sort((a,b)=>b.cf-a.cf);
+  ul.innerHTML = orden.map(r=>`
+    <li><span class="peso ${r.cf>0?'pos':'neg'}">${r.cf>0?'+':''}${r.cf.toFixed(2)}</span>
+        <span class="rid">${r.id}</span><span>${r.desc}</span></li>`).join("")
+    || `<li><span>Ninguna regla se disparó.</span></li>`;
+}
+
+/* ============================================================
+   VISTA: AHORA (evaluación en vivo)
+   ============================================================ */
+const ctrl=["temp","hr","viento","nubosidad","hora"];
+let ultimoAhora=null, ultimoNoche=null;
+function evaluarAhora(){
+  const h={
+    temp:+$("temp").value, hr:+$("hr").value, viento:+$("viento").value,
+    nubosidad:+$("nubosidad").value, hora:+$("hora").value,
+    parte_baja:$("parte_baja").checked,
+  };
+  const tv=$("temp").value;
+  $("v-temp").textContent=(+tv).toFixed(tv%1?1:0);
+  $("v-hr").textContent=$("hr").value;
+  $("v-viento").textContent=$("viento").value;
+  $("v-nub").textContent=$("nubosidad").value;
+  $("v-hora").textContent=$("hora").value;
+  const res=inferir(h);
+  pintarOrbe($("aro"), $("glow"), $("m-nivel"), $("m-cf"), res);
+  aplicarFondoNivel(res.nivel.hex);
+  $("m-td").textContent=res.td.toFixed(1);
+  $("m-accion-txt").textContent=res.nivel.accion;
+  $("m-accion").style.borderLeftColor=res.nivel.color;
+  listaReglas($("m-reglas"), res.disparadas);
+  ultimoAhora={h,res};
+}
+ctrl.forEach(id=>$(id).addEventListener("input",evaluarAhora));
+$("parte_baja").addEventListener("change",evaluarAhora);
+
+/* ============================================================
+   VISTA: LA NOCHE (serie horaria)
+   ============================================================ */
+function analizarNoche(registros){
+  const pb=document.getElementById("parte_baja_n").checked;
+  const hechos=registros.map(r=>normalizar(r,pb));
+  // Tasa de enfriamiento respecto a la hora anterior (regla R18)
+  for(let i=1;i<hechos.length;i++){
+    hechos[i].delta_t = Math.round((hechos[i].temp - hechos[i-1].temp)*10)/10;
+  }
+  const filas=hechos.map(h=>({h, res:inferir(h)}));
+  const pico=filas.reduce((a,b)=>b.res.cf>a.res.cf?b:a);
+
+  pintarOrbe($("aro-n"), $("glow-n"), $("n-nivel"), $("n-cf"), pico.res);
+  aplicarFondoNivel(pico.res.nivel.hex);
+  document.getElementById("n-hora").textContent=String(pico.h.hora).padStart(2,"0");
+  document.getElementById("n-accion-txt").textContent=pico.res.nivel.accion;
+  document.getElementById("n-accion").style.borderLeftColor=pico.res.nivel.color;
+
+  // Línea de tiempo: barras de CF por hora + líneas de referencia de los
+  // umbrales de nivel (mismos umbrales que NIVELES, en % de altura).
+  const UMBRALES_TIMELINE=[{v:0.70,etq:"Crítica"},{v:0.40,etq:"Alerta"},{v:0.15,etq:"Vigil."}];
+  const lineasHtml=UMBRALES_TIMELINE.map(u=>
+    `<div class="umbral" style="bottom:${(u.v+1)/2*100}%"><span>${u.etq}</span></div>`
+  ).join("");
+  const tl=document.getElementById("timeline");
+  tl.innerHTML=lineasHtml + filas.map((f,i)=>{
+    const alt=Math.round(Math.max(4,(f.res.cf+1)/2*100));
+    return `<div class="col" data-idx="${i}">
+      <div class="bar" style="height:${alt}%;background:${f.res.nivel.color}"
+           title="${String(f.h.hora).padStart(2,'0')}:00 · CF ${f.res.cf.toFixed(2)}"></div>
+      <div class="hh">${String(f.h.hora).padStart(2,'0')}</div></div>`;
+  }).join("");
+
+  document.getElementById("resultado-noche").classList.remove("oculto");
+  ultimoNoche={filas,pico};
+  mostrarDetalleHora(filas.indexOf(pico));
+}
+
+// Muestra en la tarjeta "Por qué" las reglas de la hora elegida (por
+// defecto, el pico) y resalta esa columna en la línea de tiempo.
+function mostrarDetalleHora(idx){
+  if (!ultimoNoche) return;
+  const {filas, pico}=ultimoNoche;
+  const elegido=filas[idx];
+  if (!elegido) return;
+  const esPico = elegido===pico;
+  document.getElementById("n-reglas-titulo").textContent = esPico
+    ? "Por qué en el momento de mayor riesgo"
+    : `Por qué a las ${String(elegido.h.hora).padStart(2,"0")}:00`;
+  listaReglas(document.getElementById("n-reglas"), elegido.res.disparadas);
+  document.getElementById("btn-volver-pico").classList.toggle("oculto", esPico);
+  document.querySelectorAll("#timeline .col").forEach(c=>
+    c.classList.toggle("activa", +c.dataset.idx===idx));
+}
+document.getElementById("timeline").addEventListener("click",(e)=>{
+  const col=e.target.closest(".col");
+  if (!col) return;
+  mostrarDetalleHora(+col.dataset.idx);
+});
+document.getElementById("btn-volver-pico").addEventListener("click",()=>{
+  if (!ultimoNoche) return;
+  mostrarDetalleHora(ultimoNoche.filas.indexOf(ultimoNoche.pico));
+});
+document.getElementById("btn-ejemplo").addEventListener("click",()=>analizarNoche(NOCHE_EJEMPLO));
+
+// Descarga automática desde datos_smn.json (mismo dominio, sin CORS).
+// Lo genera el robot de GitHub Actions cada hora.
+function haceCuanto(iso){
+  const t = new Date(iso);
+  if (isNaN(t)) return "";
+  const min = Math.round((Date.now() - t.getTime()) / 60000);
+  if (min < 1)  return "hace un momento";
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.round(min/60);
+  return h < 24 ? `hace ${h} h` : `hace ${Math.round(h/24)} d`;
+}
+async function cargarDelSMN(){
+  const est = document.getElementById("smn-estado");
+  est.textContent = "Descargando pronóstico del SMN…";
+  try{
+    const resp = await fetch("datos_smn.json", { cache: "no-store" });
+    if (!resp.ok) throw new Error("no-file");
+    const j = await resp.json();
+    const datos = Array.isArray(j) ? j : (j.datos || []);
+    if (!datos.length) throw new Error("vacio");
+    est.textContent = `Pronóstico de ${j.municipio||"Huauchinango"} · actualizado ${haceCuanto(j.actualizado)}`;
+    analizarNoche(datos);
+  }catch(e){
+    est.textContent = "Aún no hay datos del SMN disponibles. Usa la noche de ejemplo o pega el JSON manualmente.";
+  }
+}
+document.getElementById("btn-smn").addEventListener("click", cargarDelSMN);
+
+// Precarga la pestaña "Ahora" con la lectura del SMN más cercana a la hora
+// actual (si hay datos disponibles), en vez de quedarse con los valores
+// manuales fijos. El usuario sigue pudiendo mover los deslizadores encima.
+async function precargarAhoraConSMN(){
+  try{
+    const resp = await fetch("datos_smn.json", { cache: "no-store" });
+    if (!resp.ok) return;
+    const j = await resp.json();
+    const datos = Array.isArray(j) ? j : (j.datos || []);
+    if (!datos.length) return;
+
+    const ahora = Date.now();
+    let mejor=null, mejorDif=Infinity;
+    for (const reg of datos){
+      const f = fechaDesdeHloc(reg.hloc);
+      if (!f) continue;
+      const dif = Math.abs(f.getTime() - ahora);
+      if (dif < mejorDif){ mejorDif = dif; mejor = {reg, f}; }
+    }
+    if (!mejor) return;
+
+    const h = normalizar(mejor.reg, $("parte_baja").checked);
+    $("temp").value = Math.round(h.temp*2)/2;
+    $("hr").value = Math.round(h.hr);
+    $("viento").value = Math.round(h.viento);
+    $("nubosidad").value = Math.round(h.nubosidad/5)*5;
+    $("hora").value = mejor.f.getHours();
+    evaluarAhora();
+    $("m-fuente").textContent =
+      `Datos del SMN · ${mejor.f.toLocaleString("es-MX",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}`;
+  }catch(e){ /* sin datos del SMN disponibles: se queda la entrada manual */ }
+}
+
+document.getElementById("btn-pegar").addEventListener("click",()=>{
+  document.getElementById("zona-pegar").classList.toggle("oculto");
+});
+document.getElementById("btn-procesar").addEventListener("click",()=>{
+  const est=document.getElementById("estado");
+  try{
+    let d=JSON.parse(document.getElementById("json-smn").value);
+    if(!Array.isArray(d)) d=d.data||[];
+    if(!d.length){ est.textContent="El JSON no contiene registros horarios."; return; }
+    est.textContent=""; analizarNoche(d);
+  }catch(e){ est.textContent="No se pudo leer el JSON. Revisa el formato."; }
+});
+document.getElementById("parte_baja_n").addEventListener("change",()=>{
+  if(!document.getElementById("resultado-noche").classList.contains("oculto"))
+    document.getElementById("btn-ejemplo").click();
+});
+
+/* ============================================================
+   REPORTE — exportar / compartir el dictamen como HTML autocontenido
+   ============================================================ */
+function filasReglasReporte(disparadas){
+  const orden=[...disparadas].sort((a,b)=>b.cf-a.cf);
+  return orden.map(r=>`
+    <li><span class="peso ${r.cf>0?'pos':'neg'}">${r.cf>0?'+':''}${r.cf.toFixed(2)}</span>
+        <b>${r.id}</b> — ${escapeHtml(r.desc)}</li>`).join("")
+    || "<li>Ninguna regla se disparó.</li>";
+}
+function plantillaReporte({titulo, generado, nivel, cf, colorHex, accionTxt, chips, filasTabla, reglasHtml}){
+  return `<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(titulo)}</title>
+<style>
+  :root{--noche-0:#0c1326;--superficie:#1b2743;--superficie-2:#223154;--linea:#2b3c63;--escarcha:#eaf2fb;--tenue:#8ea3c4;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--noche-0);color:var(--escarcha);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:24px}
+  .contenedor{max-width:640px;margin:0 auto}
+  h1{font-size:19px;margin:0 0 4px}
+  .sub{color:var(--tenue);font-size:12.5px;margin:0 0 20px}
+  .veredicto{background:var(--superficie);border-radius:14px;padding:20px;margin-bottom:16px;border-left:5px solid ${colorHex}}
+  .veredicto .nivel{font-size:26px;font-weight:800;color:${colorHex}}
+  .veredicto .cf{font-size:13px;color:var(--tenue);margin:4px 0 10px}
+  .veredicto .accion{font-size:14px;line-height:1.5}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .chip{background:var(--superficie-2);border-radius:20px;padding:5px 12px;font-size:12px}
+  .card{background:var(--superficie);border-radius:14px;padding:18px;margin-bottom:16px}
+  .card h2{margin:0 0 12px;font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--tenue)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{padding:6px 8px;text-align:center;border-bottom:1px solid var(--linea)}
+  th{color:var(--tenue);font-weight:600;font-size:10.5px;text-transform:uppercase}
+  ul{list-style:none;margin:0;padding:0}
+  li{display:flex;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--linea);font-size:13px}
+  li:last-child{border-bottom:0}
+  .peso{font-family:ui-monospace,monospace;font-weight:700;min-width:44px}
+  .pos{color:#37c07a}.neg{color:#e8503f}
+  footer{color:var(--tenue);font-size:11px;text-align:center;margin-top:20px;line-height:1.6}
+</style></head><body><div class="contenedor">
+  <h1>Vela · Alerta de heladas</h1>
+  <p class="sub">Manzana, Sierra Norte de Puebla · generado ${escapeHtml(generado)}</p>
+  <div class="veredicto">
+    <div class="nivel">${escapeHtml(nivel)}</div>
+    <div class="cf">CF ${cf>=0?'+':''}${cf.toFixed(2)}</div>
+    <div class="accion">${escapeHtml(accionTxt)}</div>
+    <div class="chips">${chips.map(c=>`<span class="chip">${escapeHtml(c)}</span>`).join("")}</div>
+  </div>
+  ${filasTabla ? `<div class="card"><h2>Detalle horario</h2><table><thead><tr>
+    <th>Hora</th><th>T °C</th><th>Td °C</th><th>Nubes</th><th>Viento</th><th>CF</th><th>Nivel</th>
+    </tr></thead><tbody>${filasTabla}</tbody></table></div>` : ""}
+  <div class="card"><h2>Por qué</h2><ul>${reglasHtml}</ul></div>
+  <footer>Factores de certeza estilo MYCIN · punto de rocío por Magnus<br>
+    Generado por Vela, app móvil offline-first.</footer>
+</div></body></html>`;
+}
+async function exportarHtml(html, nombreArchivo){
+  const blob=new Blob([html], {type:"text/html"});
+  if (navigator.canShare && navigator.share){
+    try{
+      const file=new File([blob], nombreArchivo, {type:"text/html"});
+      if (navigator.canShare({files:[file]})){
+        await navigator.share({files:[file], title:"Reporte Vela"});
+        return;
+      }
+    }catch(e){ /* el usuario canceló, o el navegador no lo soporta: cae a descarga */ }
+  }
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url; a.download=nombreArchivo;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 4000);
+}
+function reporteAhora(){
+  if (!ultimoAhora) return;
+  const {h,res}=ultimoAhora;
+  const chips=[
+    `Temp ${h.temp}°C`, `HR ${h.hr}%`, `Viento ${h.viento} km/h`,
+    `Nubosidad ${h.nubosidad}%`, `Hora ${String(h.hora).padStart(2,"0")}:00`,
+    `Td ${res.td.toFixed(1)}°C`,
+    h.parte_baja ? "Huerto en parte baja" : "Huerto en zona normal",
+  ];
+  const html=plantillaReporte({
+    titulo:"Vela · Lectura actual", generado:new Date().toLocaleString("es-MX"),
+    nivel:res.nivel.nivel, cf:res.cf, colorHex:res.nivel.hex,
+    accionTxt:res.nivel.accion, chips, filasTabla:null,
+    reglasHtml:filasReglasReporte(res.disparadas),
+  });
+  exportarHtml(html, `vela-lectura-${Date.now()}.html`);
+}
+function reporteNoche(){
+  if (!ultimoNoche) return;
+  const {filas,pico}=ultimoNoche;
+  const filasTabla=filas.map(f=>{
+    const h=f.h, r=f.res;
+    return `<tr><td>${String(h.hora).padStart(2,"0")}:00</td><td>${h.temp.toFixed(1)}</td>
+      <td>${r.td.toFixed(1)}</td><td>${h.nubosidad.toFixed(0)}%</td><td>${h.viento.toFixed(0)}</td>
+      <td>${r.cf>=0?"+":""}${r.cf.toFixed(2)}</td><td style="color:${r.nivel.hex}">${r.nivel.nivel}</td></tr>`;
+  }).join("");
+  const chips=[
+    `Pico a las ${String(pico.h.hora).padStart(2,"0")}:00`, `Td ${pico.res.td.toFixed(1)}°C`,
+    pico.h.parte_baja ? "Huerto en parte baja" : "Huerto en zona normal",
+  ];
+  const html=plantillaReporte({
+    titulo:"Vela · Dictamen de la noche", generado:new Date().toLocaleString("es-MX"),
+    nivel:pico.res.nivel.nivel, cf:pico.res.cf, colorHex:pico.res.nivel.hex,
+    accionTxt:pico.res.nivel.accion, chips, filasTabla,
+    reglasHtml:filasReglasReporte(pico.res.disparadas),
+  });
+  exportarHtml(html, `vela-noche-${Date.now()}.html`);
+}
+document.getElementById("btn-reporte-ahora").addEventListener("click", reporteAhora);
+document.getElementById("btn-reporte-noche").addEventListener("click", reporteNoche);
+
+/* ============================================================
+   Pestañas
+   ============================================================ */
+function verTab(cual){
+  document.getElementById("tab-ahora").setAttribute("aria-selected", cual==="ahora");
+  document.getElementById("tab-noche").setAttribute("aria-selected", cual==="noche");
+  document.getElementById("tab-protocolo").setAttribute("aria-selected", cual==="protocolo");
+  document.getElementById("tab-acerca").setAttribute("aria-selected", cual==="acerca");
+  document.getElementById("vista-ahora").classList.toggle("oculto", cual!=="ahora");
+  document.getElementById("vista-noche").classList.toggle("oculto", cual!=="noche");
+  document.getElementById("vista-protocolo").classList.toggle("oculto", cual!=="protocolo");
+  document.getElementById("vista-acerca").classList.toggle("oculto", cual!=="acerca");
+  if (cual==="protocolo"){
+    // Carga diferida: solo trae el iframe la primera vez que se abre la pestaña.
+    const frame=document.getElementById("frame-protocolo");
+    if (!frame.src) frame.src="protocolo-helada.html";
+  }
+}
+document.getElementById("tab-ahora").addEventListener("click",()=>verTab("ahora"));
+document.getElementById("tab-noche").addEventListener("click",()=>verTab("noche"));
+document.getElementById("tab-protocolo").addEventListener("click",()=>verTab("protocolo"));
+document.getElementById("tab-acerca").addEventListener("click",()=>verTab("acerca"));
+
+// Si el usuario mueve un deslizador después de la precarga, deja claro
+// que la lectura ya es edición manual, no la del SMN.
+ctrl.forEach(id=>$(id).addEventListener("input",()=>{ $("m-fuente").textContent="Entrada manual (editado)"; }));
+$("parte_baja").addEventListener("change",()=>{ $("m-fuente").textContent="Entrada manual (editado)"; });
+
+/* Arranque */
+evaluarAhora();
+precargarAhoraConSMN();
+
+/* Service worker (solo si está servido por http/https, no en archivo local) */
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+window.addEventListener("online", ()=>{document.getElementById("offline-badge").textContent="Funciona sin conexión";});
+</script>
+</body>
+</html>
